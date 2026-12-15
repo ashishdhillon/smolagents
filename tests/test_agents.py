@@ -2626,3 +2626,37 @@ def test_tool_calling_agents_raises_agent_execution_error_when_tool_raises():
     agent = ToolCallingAgent(model=FakeToolCallModel(), tools=[_sample_tool])
     with pytest.raises(AgentExecutionError):
         agent.execute_tool_call(_sample_tool.name, "sample")
+
+
+def test_process_tool_calls_records_tool_calls_before_failure():
+    class FailingTool(Tool):
+        name = "failing_tool"
+        description = "Always fails"
+        inputs = {}
+        output_type = "string"
+
+        def forward(self):
+            raise RuntimeError("boom")
+
+    class DummyModel(Model):
+        def generate(self, messages, **kwargs):
+            return ChatMessage(role=MessageRole.ASSISTANT, content="ok")
+
+    agent = ToolCallingAgent(tools=[FailingTool()], model=DummyModel())
+    msg = ChatMessage(
+        role=MessageRole.ASSISTANT,
+        content="",
+        tool_calls=[
+            ChatMessageToolCall(
+                id="call_1",
+                type="function",
+                function=ChatMessageToolCallFunction(name="failing_tool", arguments={}),
+            )
+        ],
+    )
+    step = ActionStep(step_number=1, timing=Timing(start_time=0.0, end_time=0.1))
+    with pytest.raises(Exception):
+        list(agent.process_tool_calls(msg, step))
+    assert step.tool_calls is not None
+    assert len(step.tool_calls) == 1
+    assert step.tool_calls[0].name == "failing_tool"
