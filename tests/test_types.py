@@ -116,3 +116,22 @@ class AgentTextTests(unittest.TestCase):
 
         self.assertEqual(string, agent_type.to_string())
         self.assertEqual(string, agent_type.to_raw())
+
+
+def test_agent_image_to_string_cleans_up_tempdir_on_save_failure(monkeypatch, tmp_path):
+    created_dir = tmp_path / "leaked_img_dir"
+    created_dir.mkdir()
+    monkeypatch.setattr("tempfile.mkdtemp", lambda: str(created_dir))
+
+    img = PIL.Image.new("RGB", (4, 4))
+    agent_img = AgentImage(img)
+
+    def fail_save(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(agent_img._raw, "save", fail_save)
+    with pytest.raises(OSError, match="disk full"):
+        agent_img.to_string()
+
+    assert agent_img._path is None
+    assert not created_dir.exists()
