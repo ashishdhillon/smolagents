@@ -377,3 +377,17 @@ class TestPullMessagesFromStep:
         step = UnsupportedStep()
         with pytest.raises(ValueError, match="Unsupported step type"):
             list(pull_messages_from_step(step))
+
+
+def test_process_action_step_renders_all_tool_calls():
+    step_log = ActionStep(
+        step_number=1,
+        timing=Timing(start_time=0.0, end_time=1.0),
+        tool_calls=[
+            ToolCall(name="search", arguments={"query": "first"}, id="1"),
+            ToolCall(name="calculator", arguments={"expr": "2+2"}, id="2"),
+        ],
+    )
+    messages = list(_process_action_step(step_log, skip_model_outputs=True))
+    titles = [m.metadata["title"] for m in messages if m.metadata and "title" in m.metadata]
+    assert titles == ["🛠️ Used tool search", "🛠️ Used tool calculator"]
