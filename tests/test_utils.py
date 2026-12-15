@@ -552,3 +552,20 @@ def test_agent_gradio_app_template_excludes_class_keyword():
         ast.parse(result)
     except SyntaxError as e:
         pytest.fail(f"Generated app.py contains syntax error: {e}")
+
+
+def test_truncate_content_zero_and_small_max_length():
+    from smolagents.utils import truncate_content
+
+    content = "abcdefghij"
+    truncated_zero = truncate_content(content, max_length=0)
+    assert "abcdefghij" not in truncated_zero
+    assert "truncated to stay below 0 characters" in truncated_zero
+
+    truncated_one = truncate_content(content, max_length=1)
+    assert "abcdefghij" not in truncated_one
+    assert "truncated to stay below 1 characters" in truncated_one
+
+    truncated_four = truncate_content(content, max_length=4)
+    assert truncated_four.startswith("ab\n")
+    assert truncated_four.endswith("\nij")
