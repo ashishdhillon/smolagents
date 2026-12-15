@@ -2626,3 +2626,15 @@ def test_tool_calling_agents_raises_agent_execution_error_when_tool_raises():
     agent = ToolCallingAgent(model=FakeToolCallModel(), tools=[_sample_tool])
     with pytest.raises(AgentExecutionError):
         agent.execute_tool_call(_sample_tool.name, "sample")
+
+
+def test_planning_step_preserves_none_token_usage():
+    class NoUsageModel(Model):
+        def generate(self, messages, **kwargs):
+            return ChatMessage(role=MessageRole.ASSISTANT, content="Plan without usage", token_usage=None)
+
+    agent = ToolCallingAgent(tools=[], model=NoUsageModel(), planning_interval=1)
+    steps = list(agent._generate_planning_step(task="test", is_first_step=True, step=1))
+    assert len(steps) == 1
+    assert isinstance(steps[0], PlanningStep)
+    assert steps[0].token_usage is None

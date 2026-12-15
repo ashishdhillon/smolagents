@@ -657,26 +657,28 @@ You have been provided with these additional arguments, that you can access dire
                     ],
                 )
             ]
+            token_usage: TokenUsage | None = None
             if self.stream_outputs and hasattr(self.model, "generate_stream"):
                 plan_message_content = ""
                 output_stream = self.model.generate_stream(input_messages, stop_sequences=["<end_plan>"])  # type: ignore
                 input_tokens, output_tokens = 0, 0
+                has_token_usage = False
                 with Live("", console=self.logger.console, vertical_overflow="visible") as live:
                     for event in output_stream:
                         if event.content is not None:
                             plan_message_content += event.content
                             live.update(Markdown(plan_message_content))
                             if event.token_usage:
+                                has_token_usage = True
                                 input_tokens = event.token_usage.input_tokens
                                 output_tokens += event.token_usage.output_tokens
                         yield event
+                if has_token_usage:
+                    token_usage = TokenUsage(input_tokens=input_tokens, output_tokens=output_tokens)
             else:
                 plan_message = self.model.generate(input_messages, stop_sequences=["<end_plan>"])
                 plan_message_content = plan_message.content
-                input_tokens, output_tokens = 0, 0
-                if plan_message.token_usage:
-                    input_tokens = plan_message.token_usage.input_tokens
-                    output_tokens = plan_message.token_usage.output_tokens
+                token_usage = plan_message.token_usage
             plan = textwrap.dedent(
                 f"""Here are the facts I know and the plan of action that I will follow to solve the task:\n```\n{plan_message_content}\n```"""
             )
@@ -713,9 +715,11 @@ You have been provided with these additional arguments, that you can access dire
                 ],
             )
             input_messages = [plan_update_pre] + memory_messages + [plan_update_post]
+            token_usage = None
             if self.stream_outputs and hasattr(self.model, "generate_stream"):
                 plan_message_content = ""
                 input_tokens, output_tokens = 0, 0
+                has_token_usage = False
                 with Live("", console=self.logger.console, vertical_overflow="visible") as live:
                     for event in self.model.generate_stream(
                         input_messages,
@@ -725,16 +729,16 @@ You have been provided with these additional arguments, that you can access dire
                             plan_message_content += event.content
                             live.update(Markdown(plan_message_content))
                             if event.token_usage:
+                                has_token_usage = True
                                 input_tokens = event.token_usage.input_tokens
                                 output_tokens += event.token_usage.output_tokens
                         yield event
+                if has_token_usage:
+                    token_usage = TokenUsage(input_tokens=input_tokens, output_tokens=output_tokens)
             else:
                 plan_message = self.model.generate(input_messages, stop_sequences=["<end_plan>"])
                 plan_message_content = plan_message.content
-                input_tokens, output_tokens = 0, 0
-                if plan_message.token_usage:
-                    input_tokens = plan_message.token_usage.input_tokens
-                    output_tokens = plan_message.token_usage.output_tokens
+                token_usage = plan_message.token_usage
             plan = textwrap.dedent(
                 f"""I still need to solve the task I was given:\n```\n{self.task}\n```\n\nHere are the facts I know and my new/updated plan of action to solve the task:\n```\n{plan_message_content}\n```"""
             )
@@ -744,7 +748,7 @@ You have been provided with these additional arguments, that you can access dire
             model_input_messages=input_messages,
             plan=plan,
             model_output_message=ChatMessage(role=MessageRole.ASSISTANT, content=plan_message_content),
-            token_usage=TokenUsage(input_tokens=input_tokens, output_tokens=output_tokens),
+            token_usage=token_usage,
             timing=Timing(start_time=start_time, end_time=time.time()),
         )
 
