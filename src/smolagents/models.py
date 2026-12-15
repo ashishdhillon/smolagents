@@ -1616,7 +1616,7 @@ class InferenceClientModel(ApiModel):
         model_id: str = "Qwen/Qwen3-Next-80B-A3B-Thinking",
         provider: str | None = None,
         token: str | None = None,
-        timeout: int = 120,
+        timeout: int | None = None,
         client_kwargs: dict[str, Any] | None = None,
         custom_role_conversions: dict[str, str] | None = None,
         api_key: str | None = None,
@@ -1630,18 +1630,23 @@ class InferenceClientModel(ApiModel):
                 " `api_key` is an alias for `token` to make the API compatible with OpenAI's client."
                 " It has the exact same behavior as `token`."
             )
-        token = token if token is not None else api_key
-        if token is None:
-            token = os.getenv("HF_TOKEN")
+        merged_client_kwargs = dict(client_kwargs or {})
+        explicit_token = token if token is not None else api_key
+        if explicit_token is not None:
+            resolved_token = explicit_token
+        elif merged_client_kwargs.get("token") is not None:
+            resolved_token = merged_client_kwargs["token"]
+        else:
+            resolved_token = os.getenv("HF_TOKEN")
         # `InferenceClient` takes the model from its own constructor or per request, never both, and it refuses
         # `model` together with `base_url`. With a base URL the model goes with every call instead, so the caller's
         # `model_id` still reaches the server rather than the client's "dummy" placeholder (#3230).
         self.client_kwargs = {
-            **(client_kwargs or {}),
-            "provider": provider,
-            "token": token,
-            "timeout": timeout,
-            "bill_to": bill_to,
+            **merged_client_kwargs,
+            "provider": provider if provider is not None else merged_client_kwargs.get("provider"),
+            "token": resolved_token,
+            "timeout": timeout if timeout is not None else merged_client_kwargs.get("timeout", 120),
+            "bill_to": bill_to if bill_to is not None else merged_client_kwargs.get("bill_to"),
         }
         self.per_request_model = base_url is not None
 

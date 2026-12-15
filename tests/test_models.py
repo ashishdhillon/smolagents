@@ -1880,3 +1880,38 @@ def test_tool_calls_json_serialization(model_class, model_id):
     assert len(data["tool_calls"]) > 0
     assert data["tool_calls"][0]["function"]["name"] == "final_answer"
     assert data["tool_calls"][0]["function"]["arguments"] == "test_result"
+
+
+def test_inference_client_model_preserves_client_kwargs(monkeypatch):
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    model = InferenceClientModel(
+        model_id="test-model",
+        client_kwargs={
+            "provider": "novita",
+            "token": "hf_from_client_kwargs",
+            "timeout": 45,
+            "bill_to": "my-org",
+        },
+    )
+    assert model.client_kwargs["provider"] == "novita"
+    assert model.client_kwargs["token"] == "hf_from_client_kwargs"
+    assert model.client_kwargs["timeout"] == 45
+    assert model.client_kwargs["bill_to"] == "my-org"
+
+    model_override = InferenceClientModel(
+        model_id="test-model",
+        provider="together",
+        token="hf_explicit",
+        timeout=90,
+        bill_to="explicit-org",
+        client_kwargs={
+            "provider": "novita",
+            "token": "hf_from_client_kwargs",
+            "timeout": 45,
+            "bill_to": "my-org",
+        },
+    )
+    assert model_override.client_kwargs["provider"] == "together"
+    assert model_override.client_kwargs["token"] == "hf_explicit"
+    assert model_override.client_kwargs["timeout"] == 90
+    assert model_override.client_kwargs["bill_to"] == "explicit-org"
