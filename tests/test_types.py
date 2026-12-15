@@ -116,3 +116,17 @@ class AgentTextTests(unittest.TestCase):
 
         self.assertEqual(string, agent_type.to_string())
         self.assertEqual(string, agent_type.to_raw())
+
+
+def test_agent_image_and_audio_from_pathlib_path_to_string(tmp_path):
+    img_path = tmp_path / "sample.png"
+    img_path.write_bytes(b"")
+    agent_img = AgentImage(img_path)
+    assert isinstance(agent_img.to_string(), str)
+    assert str(agent_img) == str(img_path)
+
+    audio_path = tmp_path / "sample.wav"
+    audio_path.write_bytes(b"")
+    agent_audio = AgentAudio(audio_path)
+    assert isinstance(agent_audio.to_string(), str)
+    assert str(agent_audio) == str(audio_path)
